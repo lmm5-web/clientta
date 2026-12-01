@@ -14,8 +14,8 @@ import com.example.clientta.data.repository.TratamentoRepository
 class ViewModelFactory(private val context: Context) : ViewModelProvider.Factory {
 
     private val db by lazy { ClienttaDatabase.getDatabase(context) }
-    private val clienteRepository by lazy { ClienteRepository(db.clienteDao()) }
-    private val profissionalRepository by lazy { ProfissionalRepository(db.profissionalDao()) }
+    private val clienteRepository by lazy { ClienteRepository(db.clienteDao(), db.usuarioDao()) }
+    private val profissionalRepository by lazy { ProfissionalRepository(db.profissionalDao(), db.usuarioDao()) }
     private val tratamentoRepository by lazy { TratamentoRepository(db.tratamentoDao()) }
     private val agendamentoRepository by lazy { AgendamentoRepository(db.agendamentoDao()) }
     private val preAtendimentoRepository by lazy { PreAtendimentoRepository(db.preAtendimentoDao()) }
@@ -46,7 +46,7 @@ class ViewModelFactory(private val context: Context) : ViewModelProvider.Factory
                 PerfilViewModel(clienteRepository) as T
             }
             modelClass.isAssignableFrom(ProfissionalViewModel::class.java) -> {
-                ProfissionalViewModel(agendamentoRepository, clienteRepository, tratamentoRepository, preAtendimentoRepository) as T
+                ProfissionalViewModel(agendamentoRepository, clienteRepository, tratamentoRepository, preAtendimentoRepository, profissionalRepository) as T
             }
             else -> throw IllegalArgumentException("ViewModel desconhecido: ${modelClass.name}")
         }

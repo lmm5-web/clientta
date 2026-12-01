@@ -1,7 +1,13 @@
+// Fronteira (Parte 2/4): Repositório de clientes integrado com Room e sincronização de usuários no AuthDataSource.
+// Motivo: Garante que novos clientes cadastrados sejam persistidos tanto na tabela clientes quanto na tabela usuarios.
+// Se sumir: Clientes recém-cadastrados não conseguem realizar login via sistema unificado de autenticação.
+
 package com.example.clientta.data.repository
 
 import com.example.clientta.data.dao.ClienteDao
+import com.example.clientta.data.dao.UsuarioDao
 import com.example.clientta.data.entity.Cliente
+import com.example.clientta.data.entity.UsuarioEntity
 import com.example.clientta.data.remote.RetrofitClient
 import com.example.clientta.data.remote.api.ViaCepApi
 import com.example.clientta.data.remote.dto.ViaCepDto
@@ -9,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 
 class ClienteRepository(
     private val clienteDao: ClienteDao,
+    private val usuarioDao: UsuarioDao,
     private val viaCepApi: ViaCepApi = RetrofitClient.viaCepApi
 ) {
 
@@ -62,6 +69,16 @@ class ClienteRepository(
                 Result.failure(IllegalArgumentException("Este e-mail já está cadastrado."))
             } else {
                 val id = clienteDao.insert(cliente)
+                // Sincroniza com a tabela de usuários (AuthDataSource)
+                val usuarioEntity = UsuarioEntity(
+                    uid = "cliente_${cliente.email.lowercase()}",
+                    nome = cliente.nome,
+                    email = cliente.email,
+                    tipoUsuario = UsuarioEntity.TIPO_CLIENTE,
+                    ativo = true,
+                    senha = cliente.senha
+                )
+                usuarioDao.insert(usuarioEntity)
                 Result.success(id)
             }
         } catch (e: Exception) {
