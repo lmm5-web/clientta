@@ -1,6 +1,6 @@
-// Fronteira (Parte 2 - Duda): Configuração do banco Room atualizada para a versão 2 com a tabela "usuarios" e migração MIGRATION_1_2.
-// Motivo: Suporta persistência local unificada para autenticação e papéis de usuário compatíveis com Firestore.
-// Se sumir: A tabela de usuários não será criada no banco local.
+// Fronteira (Parte 2 - Duda): Configuração do banco Room com suporte a migração e fallback destrutivo para testes limpos.
+// Motivo: Garante que o banco de dados seja recriado de forma limpa caso haja desatualização de schema ou dados órfãos.
+// Se sumir: O banco pode reter inconsistências entre tabelas antigas e novas em testes.
 
 package com.example.clientta.data.database
 
@@ -52,8 +52,8 @@ abstract class ClienttaDatabase : RoomDatabase() {
         private var INSTANCE: ClienttaDatabase? = null
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL(
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `usuarios` (`uid` TEXT NOT NULL, `nome` TEXT NOT NULL, `email` TEXT NOT NULL, `tipoUsuario` TEXT NOT NULL, `ativo` INTEGER NOT NULL, `dataCriacao` INTEGER NOT NULL, `senha` TEXT NOT NULL, PRIMARY KEY(`uid`))"
                 )
             }
@@ -67,6 +67,7 @@ abstract class ClienttaDatabase : RoomDatabase() {
                     "clientta_database"
                 )
                 .addMigrations(MIGRATION_1_2)
+                .fallbackToDestructiveMigration()
                 .addCallback(DatabaseCallback(context.applicationContext))
                 .build()
                 INSTANCE = instance
@@ -130,6 +131,16 @@ abstract class ClienttaDatabase : RoomDatabase() {
                 senha = "admin"
             )
             db.profissionalDao().insert(profissionalPadrao)
+            db.usuarioDao().insert(
+                UsuarioEntity(
+                    uid = "profissional_default",
+                    nome = "Dra. Ana Silva",
+                    email = "profissional@clientta.com",
+                    tipoUsuario = UsuarioEntity.TIPO_PROFISSIONAL,
+                    ativo = true,
+                    senha = "admin"
+                )
+            )
 
             // Administrador padrão na tabela usuarios
             val adminUser = UsuarioEntity(
