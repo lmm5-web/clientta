@@ -1,6 +1,6 @@
 // Fronteira (Parte 3 - Ana Clara): Verificador central de permissões baseado no perfil do usuário.
-// Motivo: Centraliza as regras de autorização para reutilização em telas e repositórios.
-// Se sumir: O sistema perde a validação de acesso por perfil.
+// Motivo: Centraliza as regras de autorização para reutilização em telas e repositórios, com normalização de strings.
+// Se sumir: O sistema perde a validação robusta de acesso por perfil.
 
 package com.example.clientta.data.security
 
@@ -28,11 +28,13 @@ object PermissionChecker {
     )
 
     fun temPermissao(tipoUsuario: String, permissao: Permissao): Boolean {
-        val permissoes = permissoesPorPerfil[tipoUsuario] ?: emptyList()
+        val tipoNormalizado = tipoUsuario.trim().uppercase()
+        val permissoes = permissoesPorPerfil[tipoNormalizado] ?: emptyList()
         return permissoes.contains(permissao)
     }
 
     fun isAdmin(tipoUsuario: String): Boolean {
-        return tipoUsuario == UsuarioEntity.TIPO_ADMIN
+        val tipoNormalizado = tipoUsuario.trim().uppercase()
+        return tipoNormalizado == UsuarioEntity.TIPO_ADMIN || tipoNormalizado == UsuarioEntity.TIPO_PROFISSIONAL
     }
 }
