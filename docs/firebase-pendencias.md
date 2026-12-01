@@ -6,6 +6,7 @@ Este documento descreve o estado atual da camada de dados preparada para o Fireb
 - **Modelagem de Usuário (`UsuarioEntity`)**: Compatível com a futura coleção `usuarios` do Firestore, contendo `uid`, `nome`, `email`, `tipoUsuario` (`ADMINISTRADOR`, `PROFISSIONAL`, `CLIENTE`), `ativo` e `dataCriacao`.
 - **Interfaces de Contrato (`AuthDataSource` e `UsuarioRemoteDataSource`)**: Definem todas as operações de autenticação e CRUD de usuários de forma agnóstica.
 - **Implementações Locais (`LocalAuthDataSource` e `LocalUsuarioDataSource`)**: Garantem funcionamento 100% offline via Room Database, mantendo a arquitetura MVVM intacta sem acoplamento direto das telas com o banco local.
+- **Segurança de Senhas (`PasswordHasher`)**: Utiliza hashing seguro (SHA-256 com salt) para validação de credenciais locais.
 
 ---
 

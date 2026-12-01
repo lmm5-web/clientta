@@ -1,3 +1,7 @@
+// Fronteira (Parte 4 - Sofia): Tela de login refinada com indicador de progresso e tratamento de erros.
+// Motivo: Oferece UX fluida e segura para o fluxo de autenticação do usuário.
+// Se sumir: A tela de login perde recursos interativos de carregamento e feedback visual.
+
 package com.example.clientta.ui.screens.login
 
 import androidx.compose.foundation.background
@@ -9,12 +13,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -29,8 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.clientta.data.entity.UsuarioEntity
 import com.example.clientta.ui.theme.ClienttaBackground
 import com.example.clientta.ui.theme.ClienttaBorderGray
 import com.example.clientta.ui.theme.ClienttaPrimary
@@ -48,21 +59,18 @@ fun LoginScreen(
 ) {
     val email by viewModel.emailState.collectAsState()
     val senha by viewModel.senhaState.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
-    val successCliente by viewModel.loginSuccessCliente.collectAsState()
-    val successProfissional by viewModel.loginSuccessProfissional.collectAsState()
+    val loginSuccessTipo by viewModel.loginSuccessTipo.collectAsState()
 
-    LaunchedEffect(successCliente) {
-        if (successCliente) {
+    LaunchedEffect(loginSuccessTipo) {
+        loginSuccessTipo?.let { tipo ->
             viewModel.resetSuccess()
-            onLoginSuccessCliente()
-        }
-    }
-
-    LaunchedEffect(successProfissional) {
-        if (successProfissional) {
-            viewModel.resetSuccess()
-            onLoginSuccessProfissional()
+            if (tipo == UsuarioEntity.TIPO_ADMIN || tipo == UsuarioEntity.TIPO_PROFISSIONAL) {
+                onLoginSuccessProfissional()
+            } else {
+                onLoginSuccessCliente()
+            }
         }
     }
 
@@ -118,7 +126,7 @@ fun LoginScreen(
                     )
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 OutlinedTextField(
                     value = senha,
@@ -127,9 +135,16 @@ fun LoginScreen(
                         viewModel.clearError()
                     },
                     label = { Text("Senha") },
+                    singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    singleLine = true,
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Senha",
+                            tint = ClienttaTextSecondary
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -142,9 +157,10 @@ fun LoginScreen(
                 if (errorMessage != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = errorMessage!!,
+                        text = errorMessage ?: "",
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = 13.sp
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
                     )
                 }
 
@@ -152,22 +168,40 @@ fun LoginScreen(
 
                 Button(
                     onClick = { viewModel.login() },
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ClienttaPrimary),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ClienttaPrimary)
                 ) {
-                    Text("Entrar", fontSize = 16.sp, color = ClienttaWhite)
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = ClienttaWhite,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Entrar",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ClienttaWhite
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 TextButton(onClick = onNavigateToCadastro) {
-                    Text("Não possui conta? Cadastre-se", color = ClienttaPrimary)
+                    Text(
+                        text = "Não tem uma conta? Cadastre-se",
+                        fontSize = 14.sp,
+                        color = ClienttaPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
     }
 }
-

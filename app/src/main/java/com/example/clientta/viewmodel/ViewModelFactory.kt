@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.clientta.data.database.ClienttaDatabase
+import com.example.clientta.data.datasource.LocalAuthDataSource
 import com.example.clientta.data.repository.AgendamentoRepository
 import com.example.clientta.data.repository.ClienteRepository
 import com.example.clientta.data.repository.PreAtendimentoRepository
@@ -18,12 +19,16 @@ class ViewModelFactory(private val context: Context) : ViewModelProvider.Factory
     private val tratamentoRepository by lazy { TratamentoRepository(db.tratamentoDao()) }
     private val agendamentoRepository by lazy { AgendamentoRepository(db.agendamentoDao()) }
     private val preAtendimentoRepository by lazy { PreAtendimentoRepository(db.preAtendimentoDao()) }
+    private val authDataSource by lazy { LocalAuthDataSource(db.usuarioDao()) }
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {
             modelClass.isAssignableFrom(LoginViewModel::class.java) -> {
-                LoginViewModel(clienteRepository, profissionalRepository) as T
+                LoginViewModel(authDataSource) as T
+            }
+            modelClass.isAssignableFrom(AdminUsuariosViewModel::class.java) -> {
+                AdminUsuariosViewModel(db.usuarioDao()) as T
             }
             modelClass.isAssignableFrom(CadastroViewModel::class.java) -> {
                 CadastroViewModel(clienteRepository) as T

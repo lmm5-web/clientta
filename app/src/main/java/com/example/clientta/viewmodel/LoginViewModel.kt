@@ -1,31 +1,32 @@
+// Fronteira (Parte 4 - Sofia): ViewModel de login integrado com AuthDataSource e PermissionChecker.
+// Motivo: Gerencia o fluxo de autenticação local, validação de status ativo e direcionamento por perfil.
+// Se sumir: O login do aplicativo deixa de validar credenciais de forma segura.
+
 package com.example.clientta.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.clientta.data.repository.ClienteRepository
-import com.example.clientta.data.repository.ProfissionalRepository
-import com.example.clientta.data.session.UserSession
+import com.example.clientta.data.datasource.AuthDataSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class LoginViewModel(
-    private val clienteRepository: ClienteRepository,
-    private val profissionalRepository: ProfissionalRepository
+    private val authDataSource: AuthDataSource
 ) : ViewModel() {
 
     var emailState = MutableStateFlow("")
     var senhaState = MutableStateFlow("")
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    private val _loginSuccessCliente = MutableStateFlow(false)
-    val loginSuccessCliente: StateFlow<Boolean> = _loginSuccessCliente.asStateFlow()
-
-    private val _loginSuccessProfissional = MutableStateFlow(false)
-    val loginSuccessProfissional: StateFlow<Boolean> = _loginSuccessProfissional.asStateFlow()
+    private val _loginSuccessTipo = MutableStateFlow<String?>(null)
+    val loginSuccessTipo: StateFlow<String?> = _loginSuccessTipo.asStateFlow()
 
     fun login() {
         val email = emailState.value.trim()
@@ -37,25 +38,21 @@ class LoginViewModel(
         }
 
         viewModelScope.launch {
-            // Tenta login como cliente
-            val cliente = clienteRepository.login(email, senha)
-            if (cliente != null) {
-                UserSession.loginCliente(cliente)
-                _errorMessage.value = null
-                _loginSuccessCliente.value = true
-                return@launch
+            _isLoading.value = true
+            _errorMessage.value = null
+
+            val result = authDataSource.login(email, senha)
+            result.onSuccess { usuario ->
+                if (!usuario.ativo) {
+                    _errorMessage.value = "Conta desativada. Entre em contato com o administrador."
+                } else {
+                    _loginSuccessTipo.value = usuario.tipoUsuario
+                }
+            }.onFailure { e ->
+                _errorMessage.value = e.message ?: "E-mail ou senha incorretos."
             }
 
-            // Tenta login como profissional
-            val profissional = profissionalRepository.login(email, senha)
-            if (profissional != null) {
-                UserSession.loginProfissional(profissional)
-                _errorMessage.value = null
-                _loginSuccessProfissional.value = true
-                return@launch
-            }
-
-            _errorMessage.value = "E-mail ou senha incorretos."
+            _isLoading.value = false
         }
     }
 
@@ -64,7 +61,6 @@ class LoginViewModel(
     }
 
     fun resetSuccess() {
-        _loginSuccessCliente.value = false
-        _loginSuccessProfissional.value = false
+        _loginSuccessTipo.value = null
     }
 }
