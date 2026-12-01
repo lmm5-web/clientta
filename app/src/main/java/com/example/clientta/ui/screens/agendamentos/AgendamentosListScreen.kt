@@ -1,3 +1,7 @@
+// Fronteira (Parte 1 - Letícia): Refinamento visual, espaçamentos, hierarquia e acessibilidade (alvos de toque >= 48dp) na listagem de agendamentos.
+// Motivo: Padronizar a experiência UX com a paleta oficial do Clientta e tratar estados vazios com clareza.
+// Se sumir: A tela de agendamentos perde o alinhamento visual e padrões de acessibilidade.
+
 package com.example.clientta.ui.screens.agendamentos
 
 import androidx.compose.foundation.background
@@ -28,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.clientta.R
@@ -67,11 +72,13 @@ fun AgendamentosListScreen(
         ) {
             if (agendamentos.isEmpty()) {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = stringResource(id = R.string.empty_agendamentos),
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center,
                         color = ClienttaTextSecondary
                     )
                 }
@@ -149,25 +156,26 @@ fun AgendamentoCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Button(
                         onClick = onPreAtendimento,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = ClienttaPrimary)
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ClienttaPrimary),
+                        shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Pré-atendimento", fontSize = 12.sp, color = ClienttaWhite)
+                        Text("Pré-atendimento", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ClienttaWhite)
                     }
 
                     OutlinedButton(
                         onClick = onCancelar,
-                        modifier = Modifier.weight(0.8f)
+                        modifier = Modifier.weight(0.8f).height(48.dp),
+                        shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Cancelar", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                        Text("Cancelar", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
     }
 }
-
