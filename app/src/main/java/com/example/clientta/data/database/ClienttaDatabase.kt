@@ -1,6 +1,6 @@
-// Fronteira (Parte 2 - Duda): Configuração do banco Room com suporte a migração e fallback destrutivo para testes limpos.
-// Motivo: Garante que o banco de dados seja recriado de forma limpa caso haja desatualização de schema ou dados órfãos.
-// Se sumir: O banco pode reter inconsistências entre tabelas antigas e novas em testes.
+// Fronteira (Parte 2 - Duda): Configuração do banco Room (versão 3) com fallback destrutivo e seed de contas de teste (Admin, Profissional e Cliente).
+// Motivo: Garante que o banco seja recriado do zero ao alterar a versão e que contas de teste pré-cadastradas estejam sempre disponíveis para login imediato.
+// Se sumir: O banco não será recriado automaticamente ao atualizar o schema e faltarão usuários de teste.
 
 package com.example.clientta.data.database
 
@@ -8,7 +8,6 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.clientta.data.dao.AgendamentoDao
 import com.example.clientta.data.dao.ClienteDao
@@ -35,7 +34,7 @@ import kotlinx.coroutines.launch
         PreAtendimento::class,
         UsuarioEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class ClienttaDatabase : RoomDatabase() {
@@ -51,14 +50,6 @@ abstract class ClienttaDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: ClienttaDatabase? = null
 
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `usuarios` (`uid` TEXT NOT NULL, `nome` TEXT NOT NULL, `email` TEXT NOT NULL, `tipoUsuario` TEXT NOT NULL, `ativo` INTEGER NOT NULL, `dataCriacao` INTEGER NOT NULL, `senha` TEXT NOT NULL, PRIMARY KEY(`uid`))"
-                )
-            }
-        }
-
         fun getDatabase(context: Context): ClienttaDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -66,7 +57,6 @@ abstract class ClienttaDatabase : RoomDatabase() {
                     ClienttaDatabase::class.java,
                     "clientta_database"
                 )
-                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration()
                 .addCallback(DatabaseCallback(context.applicationContext))
                 .build()
@@ -152,6 +142,27 @@ abstract class ClienttaDatabase : RoomDatabase() {
                 senha = "admin"
             )
             db.usuarioDao().insert(adminUser)
+
+            // Cliente de teste padrão na tabela clientes e usuarios
+            val clienteTeste = Cliente(
+                nome = "Maria Cliente",
+                cpf = "123.456.789-00",
+                dataNascimento = "01/01/1990",
+                telefone = "(81) 98888-7777",
+                email = "cliente@clientta.com",
+                senha = "123"
+            )
+            db.clienteDao().insert(clienteTeste)
+            db.usuarioDao().insert(
+                UsuarioEntity(
+                    uid = "cliente_default",
+                    nome = "Maria Cliente",
+                    email = "cliente@clientta.com",
+                    tipoUsuario = UsuarioEntity.TIPO_CLIENTE,
+                    ativo = true,
+                    senha = "123"
+                )
+            )
         }
     }
 }
