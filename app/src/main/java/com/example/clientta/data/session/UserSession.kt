@@ -1,3 +1,7 @@
+// Fronteira (Parte 1 - Letícia): Gerenciamento seguro de sessão do usuário atual.
+// Motivo: Evita NullPointerException caso a sessão seja acessada antes da inicialização completa.
+// Se sumir: Telas que dependem da sessão podem falhar ao exibir dados do usuário.
+
 package com.example.clientta.data.session
 
 import com.example.clientta.data.entity.Cliente
