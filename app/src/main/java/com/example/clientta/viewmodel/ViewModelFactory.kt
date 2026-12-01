@@ -25,7 +25,7 @@ class ViewModelFactory(private val context: Context) : ViewModelProvider.Factory
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return when {
             modelClass.isAssignableFrom(LoginViewModel::class.java) -> {
-                LoginViewModel(authDataSource) as T
+                LoginViewModel(authDataSource, db.clienteDao(), db.profissionalDao()) as T
             }
             modelClass.isAssignableFrom(AdminUsuariosViewModel::class.java) -> {
                 AdminUsuariosViewModel(db.usuarioDao()) as T

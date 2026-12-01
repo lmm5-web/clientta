@@ -1,19 +1,27 @@
-// Fronteira (Parte 4 - Sofia): ViewModel de login integrado com AuthDataSource e PermissionChecker.
-// Motivo: Gerencia o fluxo de autenticação local, validação de status ativo e direcionamento por perfil.
-// Se sumir: O login do aplicativo deixa de validar credenciais de forma segura.
+// Fronteira (Parte 4 - Sofia): ViewModel de login integrado com AuthDataSource e preenchimento de UserSession.
+// Motivo: Popula UserSession com o cliente ou profissional logado ao autenticar com sucesso, evitando crashes por nulos.
+// Se sumir: As telas do aplicativo perdem o acesso aos dados da sessão do usuário logado.
 
 package com.example.clientta.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.clientta.data.dao.ClienteDao
+import com.example.clientta.data.dao.ProfissionalDao
 import com.example.clientta.data.datasource.AuthDataSource
+import com.example.clientta.data.entity.Cliente
+import com.example.clientta.data.entity.Profissional
+import com.example.clientta.data.entity.UsuarioEntity
+import com.example.clientta.data.session.UserSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class LoginViewModel(
-    private val authDataSource: AuthDataSource
+    private val authDataSource: AuthDataSource,
+    private val clienteDao: ClienteDao,
+    private val profissionalDao: ProfissionalDao
 ) : ViewModel() {
 
     var emailState = MutableStateFlow("")
@@ -46,6 +54,28 @@ class LoginViewModel(
                 if (!usuario.ativo) {
                     _errorMessage.value = "Conta desativada. Entre em contato com o administrador."
                 } else {
+                    val tipoNormalizado = usuario.tipoUsuario.trim().uppercase()
+                    if (tipoNormalizado == UsuarioEntity.TIPO_CLIENTE) {
+                        val cliente = clienteDao.getByEmail(usuario.email) ?: Cliente(
+                            nome = usuario.nome,
+                            cpf = "000.000.000-00",
+                            dataNascimento = "01/01/2000",
+                            telefone = "(00) 00000-0000",
+                            email = usuario.email,
+                            senha = usuario.senha
+                        )
+                        UserSession.loginCliente(cliente)
+                    } else {
+                        val profissional = profissionalDao.getByEmail(usuario.email) ?: Profissional(
+                            nome = usuario.nome,
+                            email = usuario.email,
+                            telefone = "(00) 00000-0000",
+                            especialidade = "Estética Geral",
+                            senha = usuario.senha,
+                            ativo = usuario.ativo
+                        )
+                        UserSession.loginProfissional(profissional)
+                    }
                     _loginSuccessTipo.value = usuario.tipoUsuario
                 }
             }.onFailure { e ->
