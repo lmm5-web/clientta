@@ -1,20 +1,27 @@
+// Fronteira (Parte 2 - Duda): Configuração do banco Room atualizada para a versão 2 com a tabela "usuarios" e migração MIGRATION_1_2.
+// Motivo: Suporta persistência local unificada para autenticação e papéis de usuário compatíveis com Firestore.
+// Se sumir: A tabela de usuários não será criada no banco local.
+
 package com.example.clientta.data.database
 
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.clientta.data.dao.AgendamentoDao
 import com.example.clientta.data.dao.ClienteDao
 import com.example.clientta.data.dao.PreAtendimentoDao
 import com.example.clientta.data.dao.ProfissionalDao
 import com.example.clientta.data.dao.TratamentoDao
+import com.example.clientta.data.dao.UsuarioDao
 import com.example.clientta.data.entity.Agendamento
 import com.example.clientta.data.entity.Cliente
 import com.example.clientta.data.entity.PreAtendimento
 import com.example.clientta.data.entity.Profissional
 import com.example.clientta.data.entity.Tratamento
+import com.example.clientta.data.entity.UsuarioEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,9 +32,10 @@ import kotlinx.coroutines.launch
         Profissional::class,
         Tratamento::class,
         Agendamento::class,
-        PreAtendimento::class
+        PreAtendimento::class,
+        UsuarioEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class ClienttaDatabase : RoomDatabase() {
@@ -37,10 +45,19 @@ abstract class ClienttaDatabase : RoomDatabase() {
     abstract fun tratamentoDao(): TratamentoDao
     abstract fun agendamentoDao(): AgendamentoDao
     abstract fun preAtendimentoDao(): PreAtendimentoDao
+    abstract fun usuarioDao(): UsuarioDao
 
     companion object {
         @Volatile
         private var INSTANCE: ClienttaDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `usuarios` (`uid` TEXT NOT NULL, `nome` TEXT NOT NULL, `email` TEXT NOT NULL, `tipoUsuario` TEXT NOT NULL, `ativo` INTEGER NOT NULL, `dataCriacao` INTEGER NOT NULL, `senha` TEXT NOT NULL, PRIMARY KEY(`uid`))"
+                )
+            }
+        }
 
         fun getDatabase(context: Context): ClienttaDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -49,7 +66,7 @@ abstract class ClienttaDatabase : RoomDatabase() {
                     ClienttaDatabase::class.java,
                     "clientta_database"
                 )
-                .fallbackToDestructiveMigration()
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(DatabaseCallback(context.applicationContext))
                 .build()
                 INSTANCE = instance
@@ -113,6 +130,17 @@ abstract class ClienttaDatabase : RoomDatabase() {
                 senha = "admin"
             )
             db.profissionalDao().insert(profissionalPadrao)
+
+            // Administrador padrão na tabela usuarios
+            val adminUser = UsuarioEntity(
+                uid = "admin_default",
+                nome = "Administrador Sistema",
+                email = "admin@clientta.com",
+                tipoUsuario = UsuarioEntity.TIPO_ADMIN,
+                ativo = true,
+                senha = "admin"
+            )
+            db.usuarioDao().insert(adminUser)
         }
     }
 }
