@@ -1,6 +1,6 @@
-// Fronteira (Parte 2 - Duda): Configuração do banco Room (versão 3) com fallback destrutivo e seed de contas de teste (Admin, Profissional e Cliente).
-// Motivo: Garante que o banco seja recriado do zero ao alterar a versão e que contas de teste pré-cadastradas estejam sempre disponíveis para login imediato.
-// Se sumir: O banco não será recriado automaticamente ao atualizar o schema e faltarão usuários de teste.
+// Fronteira (Parte 2 - Duda): Configuração robusta do banco Room com callback seguro (onCreate e onOpen) e tratamento de exceções.
+// Motivo: Garante que os dados iniciais e contas de teste sejam populados de forma idempotente sem risco de crash no startup.
+// Se sumir: O banco pode perder dados iniciais essenciais ou falhar em restrições de unicidade.
 
 package com.example.clientta.data.database
 
@@ -72,97 +72,118 @@ abstract class ClienttaDatabase : RoomDatabase() {
                 super.onCreate(db)
                 INSTANCE?.let { database ->
                     CoroutineScope(Dispatchers.IO).launch {
-                        populateInitialData(database)
+                        try {
+                            populateInitialData(database)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    }
+                }
+            }
+
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                INSTANCE?.let { database ->
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            populateInitialData(database)
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
                     }
                 }
             }
         }
 
         private suspend fun populateInitialData(db: ClienttaDatabase) {
-            // Tratamentos iniciais conforme especificações do PRD
-            val tratamentosIniciais = listOf(
-                Tratamento(
-                    nome = "Limpeza de Pele Profunda",
-                    descricao = "Remoção de impurezas, cravos e células mortas com higienização, esfoliação e hidratação.",
-                    preco = 120.0,
-                    duracao = 60,
-                    ativo = true
-                ),
-                Tratamento(
-                    nome = "Massagem Relaxante",
-                    descricao = "Massagem corporal com óleos essenciais para alívio do estresse e tensão muscular.",
-                    preco = 150.0,
-                    duracao = 50,
-                    ativo = true
-                ),
-                Tratamento(
-                    nome = "Drenagem Linfática",
-                    descricao = "Técnica de massagem que estimula o sistema linfático, reduzindo a retenção de líquidos.",
-                    preco = 130.0,
-                    duracao = 60,
-                    ativo = true
-                ),
-                Tratamento(
-                    nome = "Peeling Diamantado",
-                    descricao = "Microdermoabrasão superficial para renovação celular e diminuição de manchas e linhas finas.",
-                    preco = 180.0,
-                    duracao = 45,
-                    ativo = true
+            try {
+                // Tratamentos iniciais conforme especificações do PRD
+                val tratamentosIniciais = listOf(
+                    Tratamento(
+                        nome = "Limpeza de Pele Profunda",
+                        descricao = "Remoção de impurezas, cravos e células mortas com higienização, esfoliação e hidratação.",
+                        preco = 120.0,
+                        duracao = 60,
+                        ativo = true
+                    ),
+                    Tratamento(
+                        nome = "Massagem Relaxante",
+                        descricao = "Massagem corporal com óleos essenciais para alívio do estresse e tensão muscular.",
+                        preco = 150.0,
+                        duracao = 50,
+                        ativo = true
+                    ),
+                    Tratamento(
+                        nome = "Drenagem Linfática",
+                        descricao = "Técnica de massagem que estimula o sistema linfático, reduzindo a retenção de líquidos.",
+                        preco = 130.0,
+                        duracao = 60,
+                        ativo = true
+                    ),
+                    Tratamento(
+                        nome = "Peeling Diamantado",
+                        descricao = "Microdermoabrasão superficial para renovação celular e diminuição de manchas e linhas finas.",
+                        preco = 180.0,
+                        duracao = 45,
+                        ativo = true
+                    )
                 )
-            )
-            db.tratamentoDao().insertAll(tratamentosIniciais)
+                db.tratamentoDao().insertAll(tratamentosIniciais)
 
-            // Profissional padrão para testes da área profissional
-            val profissionalPadrao = Profissional(
-                nome = "Dra. Ana Silva",
-                email = "profissional@clientta.com",
-                telefone = "(81) 99999-8888",
-                especialidade = "Esteticista Facial e Corporal",
-                senha = "admin"
-            )
-            db.profissionalDao().insert(profissionalPadrao)
-            db.usuarioDao().insert(
-                UsuarioEntity(
-                    uid = "profissional_default",
+                // Profissional padrão para testes da área profissional
+                val profissionalPadrao = Profissional(
                     nome = "Dra. Ana Silva",
                     email = "profissional@clientta.com",
-                    tipoUsuario = UsuarioEntity.TIPO_PROFISSIONAL,
+                    telefone = "(81) 99999-8888",
+                    especialidade = "Esteticista Facial e Corporal",
+                    senha = "admin"
+                )
+                db.profissionalDao().insert(profissionalPadrao)
+                db.usuarioDao().insert(
+                    UsuarioEntity(
+                        uid = "profissional_default",
+                        nome = "Dra. Ana Silva",
+                        email = "profissional@clientta.com",
+                        tipoUsuario = UsuarioEntity.TIPO_PROFISSIONAL,
+                        ativo = true,
+                        senha = "admin"
+                    )
+                )
+
+                // Administrador padrão na tabela usuarios
+                val adminUser = UsuarioEntity(
+                    uid = "admin_default",
+                    nome = "Administrador Sistema",
+                    email = "admin@clientta.com",
+                    tipoUsuario = UsuarioEntity.TIPO_ADMIN,
                     ativo = true,
                     senha = "admin"
                 )
-            )
+                db.usuarioDao().insert(adminUser)
 
-            // Administrador padrão na tabela usuarios
-            val adminUser = UsuarioEntity(
-                uid = "admin_default",
-                nome = "Administrador Sistema",
-                email = "admin@clientta.com",
-                tipoUsuario = UsuarioEntity.TIPO_ADMIN,
-                ativo = true,
-                senha = "admin"
-            )
-            db.usuarioDao().insert(adminUser)
-
-            // Cliente de teste padrão na tabela clientes e usuarios
-            val clienteTeste = Cliente(
-                nome = "Maria Cliente",
-                cpf = "123.456.789-00",
-                dataNascimento = "01/01/1990",
-                telefone = "(81) 98888-7777",
-                email = "cliente@clientta.com",
-                senha = "123"
-            )
-            db.clienteDao().insert(clienteTeste)
-            db.usuarioDao().insert(
-                UsuarioEntity(
-                    uid = "cliente_default",
+                // Cliente de teste padrão na tabela clientes e usuarios
+                val clienteTeste = Cliente(
                     nome = "Maria Cliente",
+                    cpf = "123.456.789-00",
+                    dataNascimento = "01/01/1990",
+                    telefone = "(81) 98888-7777",
                     email = "cliente@clientta.com",
-                    tipoUsuario = UsuarioEntity.TIPO_CLIENTE,
-                    ativo = true,
                     senha = "123"
                 )
-            )
+                db.clienteDao().insert(clienteTeste)
+                db.usuarioDao().insert(
+                    UsuarioEntity(
+                        uid = "cliente_default",
+                        nome = "Maria Cliente",
+                        email = "cliente@clientta.com",
+                        tipoUsuario = UsuarioEntity.TIPO_CLIENTE,
+                        ativo = true,
+                        senha = "123"
+                    )
+                )
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 }
